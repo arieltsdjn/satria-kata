@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Pendekar Aksara</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Dela+Gothic+One&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            color-scheme: dark;
+            --ink: #0e0b18;
+            --cream: #f6ead2;
+            --gold: #ffc857;
+            --red: #e8553d;
+            --vio: #c77dff;
+            box-sizing: border-box
+        }
+
+        * {
+            box-sizing: inherit
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: var(--ink);
+            color: var(--cream);
+            font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+            overflow: hidden
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block
+        }
+
+        .hud {
+            position: fixed;
+            left: 0;
+            right: 0;
+            top: 0;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 0;
+            font-weight: 800;
+            font-size: clamp(14px, 2.4vw, 20px);
+            pointer-events: none;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, .6)
+        }
+
+        .hud div {
+            display: flex;
+            gap: 16px;
+            align-items: baseline;
+            flex-wrap: wrap
+        }
+
+        .hud small {
+            font-weight: 500;
+            opacity: .75;
+            font-size: .75em;
+            margin-right: 5px
+        }
+
+        #combo {
+            color: var(--gold)
+        }
+
+        .hp i {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            background: var(--red);
+            transform: rotate(45deg);
+            margin-left: 8px;
+            transition: .2s;
+            box-shadow: 0 0 10px var(--red)
+        }
+
+        .hp i.off {
+            background: #3a2b4d;
+            box-shadow: none
+        }
+
+        .fury {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            top: calc(env(safe-area-inset-top, 0px) + 52px);
+            width: min(340px, 70vw);
+            display: grid;
+            gap: 6px;
+            justify-items: center
+        }
+
+        .bar {
+            width: 100%;
+            height: 8px;
+            border-radius: 8px;
+            background: rgba(14, 11, 24, .65);
+            overflow: hidden;
+            border: 1px solid rgba(246, 234, 210, .3)
+        }
+
+        #fb {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, var(--red), var(--gold))
+        }
+
+        #fbtn {
+            display: none;
+            font: inherit;
+            font-weight: 800;
+            font-size: 15px;
+            padding: 7px 18px;
+            border: 0;
+            border-radius: 99px;
+            background: var(--gold);
+            color: #2a1d00;
+            cursor: pointer;
+            animation: pulse .5s infinite alternate
+        }
+
+        #fbtn.ready {
+            display: block
+        }
+
+        @keyframes pulse {
+            to {
+                transform: scale(1.1)
+            }
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: rgba(14, 11, 24, .82);
+            backdrop-filter: blur(4px);
+            overflow: auto
+        }
+
+        .overlay.hide {
+            display: none
+        }
+
+        .card {
+            max-width: 540px;
+            width: 100%
+        }
+
+        h1 {
+            font-family: 'Dela Gothic One', 'Bricolage Grotesque', sans-serif;
+            font-weight: 400;
+            font-size: clamp(38px, 9vw, 72px);
+            line-height: 1;
+            margin: 0 0 16px;
+            letter-spacing: -.01em
+        }
+
+        p {
+            margin: 0 0 14px;
+            line-height: 1.5;
+            font-size: 17px;
+            max-width: 48ch
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 24px;
+            display: grid;
+            gap: 7px;
+            font-size: 16px;
+            line-height: 1.4
+        }
+
+        b.g {
+            color: var(--gold)
+        }
+
+        b.r {
+            color: #ff8a75
+        }
+
+        b.v {
+            color: var(--vio)
+        }
+
+        button.main {
+            font: inherit;
+            font-weight: 800;
+            font-size: 19px;
+            padding: 14px 32px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--gold);
+            color: #2a1d00;
+            cursor: pointer;
+            transition: transform .15s
+        }
+
+        button.main:hover {
+            transform: scale(1.05)
+        }
+
+        button:focus-visible {
+            outline: 3px solid #fff;
+            outline-offset: 3px
+        }
+
+        .hint {
+            margin-top: 14px;
+            font-size: 14px;
+            opacity: .65
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 0 0 18px
+        }
+
+        .opt {
+            font: inherit;
+            font-weight: 700;
+            font-size: 14px;
+            padding: 9px 14px;
+            border-radius: 12px;
+            border: 2px solid rgba(246, 234, 210, .28);
+            background: rgba(246, 234, 210, .06);
+            color: var(--cream);
+            cursor: pointer;
+            text-align: left;
+            line-height: 1.3;
+            max-width: 230px
+        }
+
+        .opt small {
+            display: block;
+            font-weight: 500;
+            opacity: .75;
+            font-size: 12px
+        }
+
+        .opt.on {
+            border-color: var(--gold);
+            background: rgba(255, 200, 87, .16)
+        }
+
+        h2 {
+            font-size: 15px;
+            margin: 0 0 8px;
+            font-weight: 800;
+            opacity: .8
+        }
+
+        #kb {
+            position: fixed;
+            opacity: 0;
+            pointer-events: none;
+            left: -100px;
+            top: 0;
+            width: 1px;
+            height: 1px
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            #fbtn {
+                animation: none
+            }
+
+            button.main {
+                transition: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c" aria-label="Arena pertarungan"></canvas>
+    <div class="hud" aria-live="polite">
+        <div><span><small>Skor</small><span id="sc">0</span></span><span><small>Gelombang</small><span
+                    id="wv">1</span></span><span id="combo"></span></div>
+        <div class="hp" id="hp" aria-label="Nyawa"></div>
+    </div>
+    <div class="fury">
+        <div class="bar"><i id="fb"></i></div><button id="fbtn">Amukan! (Enter)</button>
+    </div>
+    <input id="kb" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+        aria-label="Ketik di sini">
+    <div class="overlay" id="ov">
+        <div class="card">
+            <h1 id="ttl">Pendekar Aksara</h1>
+            <p id="msg">Bayangan menyerbu dari kiri dan kanan, masing-masing membawa satu kata. Ketik kata itu, dan
+                pendekarmu melesat menebasnya.</p>
+            <ul id="legend">
+                <li><b class="g">Bayangan</b> membawa satu kata, cepat dan banyak.</li>
+                <li><b class="r">Raksasa</b> punya dua nyawa, kata baru muncul setelah tebasan pertama.</li>
+                <li><b class="g">Pemanah</b> berhenti di kejauhan dan memanahmu tiap 3 detik.</li>
+                <li><b class="v">Hantu</b> membawa kata yang berkedip, hilang timbul.</li>
+                <li><b class="r">Peledak</b> kalau ditebas, meledakkan musuh di sekitarnya.</li>
+                <li>Tiap 3 gelombang, pilih satu anugerah acak (tekan 1, 2, atau 3).</li>
+                <li><b class="v">Panglima</b> muncul tiap 5 gelombang dan membawa kalimat penuh.</li>
+                <li><b class="g">Amukan</b>: isi meter dengan tebasan beruntun, lalu tekan Enter. Waktu melambat dan
+                    bayangan cukup diketik satu huruf.</li>
+            </ul>
+            <h2>Pilih pendekar</h2>
+            <div class="row" id="chr"></div>
+            <h2>Tema kata</h2>
+            <div class="row" id="thm"></div>
+            <button class="main" id="go">Hunus senjata</button>
+            <div class="hint">Salah huruf memutus kombo. Backspace menghapus satu huruf, Esc melepas kunci.</div>
+        </div>
+    </div>
+    <div class="overlay hide" id="pk">
+        <div class="card">
+            <h1 style="font-size:clamp(30px,7vw,52px)">Pilih anugerah</h1>
+            <p>Gelombang selesai. Ambil satu kekuatan (tekan 1, 2, atau 3).</p>
+            <div class="row" id="pkc"></div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var A = "tebas bilah badik keris kilat api abu taring cakar sumpah naga petir malam fajar jurus silat angin batu darah gelap sukma".split(" ");
+            var B = "bayangan perisai tombak ksatria pusaka mantera garuda harimau ledakan serangan kobaran gemuruh".split(" ");
+            var C = "kemenangan perlawanan ketangkasan pertahanan keberanian kesatriaan pertarungan kehormatan".split(" ");
+            var PH = ["kuat karena bersatu", "pantang surut ke pantai", "resopa temmangingngi", "sekali layar terkembang", "tak lekang oleh waktu", "berani karena benar"];
+            var HIT = ["Tebas!", "Sabet!", "Kena!", "Mantap!", "Ciaat!"];
+            function L(s) { return s.split(" ") }
+            var PACKS = [
+                { n: "Pendekar", d: "silat dan ksatria", A: A, B: B, C: C, P: PH },
+                { n: "Kuliner", d: "makanan nusantara", A: L("coto sate soto nasi roti telur kopi teh mie tahu tempe kue"), B: L("rendang gudeg lontong ketupat sambal gorengan konro martabak"), C: L("pallubasa gadogado bubursumsum nasikuning tahugejrot kuelumpur"), P: ["makan dulu baru berjuang", "sambal bikin semangat", "kopi hitam tanpa gula", "kenyang hati senang"] },
+                { n: "Hewan", d: "satwa Indonesia", A: L("kuda ayam ikan sapi kera anoa rusa singa paus"), B: L("harimau komodo kerbau kepiting lumba elang kancil bangau bekantan"), C: L("orangutan cendrawasih kupukupu kunangkunang trenggiling babirusa"), P: ["anoa penjaga hutan celebes", "kancil cerdik lolos jerat", "elang terbang tinggi", "kera pintar memanjat"] },
+                { n: "Teknologi", d: "dunia kode", A: L("kode data bug sinyal kunci layar kabel chip web sandi"), B: L("program variabel server jaringan browser aplikasi fungsi pustaka"), C: L("algoritma kecerdasan pengembang enkripsi perangkat antarmuka"), P: ["kode rapi itu indah", "jangan lupa simpan berkas", "bug hilang saat dicari", "internet cepat hati senang"] }];
+            PACKS.push({ n: "Campur", d: "semua tema", A: [].concat(A, PACKS[1].A, PACKS[2].A, PACKS[3].A), B: [].concat(B, PACKS[1].B, PACKS[2].B, PACKS[3].B), C: [].concat(C, PACKS[1].C, PACKS[2].C, PACKS[3].C), P: [].concat(PH, PACKS[1].P, PACKS[2].P, PACKS[3].P) });
+            var CHARS = [
+                { n: "Pendekar", d: "Seimbang dan serba bisa.", hp: 5, fg: 1, dk: 32, cloth: "#f6ead2", scarf: "#e8553d", sl: "#ffffff" },
+                { n: "Bayu", d: "Gesit: Amukan terisi lebih cepat, tapi hanya 4 nyawa.", hp: 4, fg: 1.6, dk: 50, cloth: "#3b2b66", scarf: "#c77dff", sl: "#d9b8ff" },
+                { n: "Ksatria Baja", d: "Tangguh: 6 nyawa, pulih 1 nyawa tiap gelombang, Amukan lambat.", hp: 6, fg: .7, dk: 24, cloth: "#9fb3c8", scarf: "#ffc857", sl: "#bfeaff" }];
+            var cI = 0, tI = 0; try { cI = +localStorage.getItem("pa-char") || 0; tI = +localStorage.getItem("pa-theme") || 0 } catch (e) { }
+            if (cI < 0 || cI > 2) cI = 0; if (tI < 0 || tI > 4) tI = 0;
+            var PERKS = [
+                { n: "Darah Naga", d: "+1 nyawa maksimum dan pulihkan satu", f: function () { S.maxhp++; S.hp = Math.min(S.maxhp, S.hp + 1) } },
+                { n: "Amukan Cepat", d: "Meter Amukan terisi 40% lebih cepat", f: function () { S.fg *= 1.4 } },
+                { n: "Tebasan Emas", d: "Skor tiap tebasan naik 25%", f: function () { S.sm *= 1.25 } },
+                { n: "Ombak Tenang", d: "Semua musuh baru melambat 12%", f: function () { S.sp *= .88 } },
+                { n: "Napas Panjang", d: "Amukan bertahan 2 detik lebih lama", f: function () { S.fl += 2 } },
+                { n: "Tameng Kombo", d: "Maafkan 3 salah ketik berikutnya", f: function () { S.sh += 3 } }];
+            var cv = document.getElementById("c"), ctx = cv.getContext("2d"), kb = document.getElementById("kb");
+            var $ = function (i) { return document.getElementById(i) };
+            var W, H, gy, cx, calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+            function resize() { var d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); gy = Math.round(H * .76); cx = W / 2 }
+            resize(); addEventListener("resize", resize);
+            var best = 0; try { best = +localStorage.getItem("pendekar-best") || 0 } catch (e) { }
+            var ac = null;
+            function tone(f, d, t, v, sl) { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime; o.type = t || "sine"; o.frequency.setValueAtTime(f, n); if (sl) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + sl), n + d); g.gain.setValueAtTime(v || .05, n); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + d) } catch (e) { } }
+            var petals = []; for (var k = 0; k < 22; k++)petals.push({ x: Math.random(), y: Math.random(), v: .02 + Math.random() * .04, s: 3 + Math.random() * 4, p: Math.random() * 6 });
+            var S, P;
+            function reset() {
+                S = { en: [], parts: [], pops: [], slash: [], ghost: [], score: 0, hp: CHARS[cI].hp, maxhp: CHARS[cI].hp, fg: CHARS[cI].fg, sm: 1, sp: 1, fl: 0, sh: 0, fm: 5, pause: false, offers: null, wave: 0, combo: 0, bestCombo: 0, fury: 0, furyOn: 0, hit: 0, shake: 0, flash: 0, hurt: 0, target: null, time: S ? S.time : 0, run: true, toSpawn: 0, spT: 0, rest: 1, done: 0, boss: false };
+                P = { x: cx, tx: cx, dir: 1, dash: 0 }
+            }
+            reset(); S.run = false;
+            function pickWord(type) {
+                var used = {}; S.en.forEach(function (e) { used[e.w[0]] = 1 });
+                var pool, r = Math.random();
+                if (type == "brute") pool = r < .5 ? PACKS[tI].B : PACKS[tI].C;
+                else { var K = PACKS[tI]; pool = S.wave < 3 ? K.A : S.wave < 6 ? (r < .6 ? K.A : K.B) : (r < .4 ? K.A : (r < .8 ? K.B : K.C)) }
+                var t; for (var n = 0; n < 8; n++) { t = pool[Math.random() * pool.length | 0]; if (!used[t[0]]) break }
+                return t
+            }
+            function spawn() {
+                var type = "grunt", first = S.boss && S.toSpawn == S.total;
+                if (first) type = "boss"; else { var r = Math.random(); if (S.wave >= 2 && r < .14) type = "archer"; else if (S.wave >= 3 && r < .28) type = "brute"; else if (S.wave >= 4 && r < .4) type = "ghost"; else if (S.wave >= 5 && r < .5) type = "bomb" }
+                var side = Math.random() < .5 ? -1 : 1, w = type == "boss" ? PACKS[tI].P[Math.random() * PACKS[tI].P.length | 0] : pickWord(type);
+                S.en.push({ x: side < 0 ? -60 : W + 60, side: side, type: type, w: w, i: 0, hp: type == "brute" ? 2 : 1, v: ((type == "boss" ? 24 : type == "brute" ? 34 : type == "ghost" ? 58 : type == "archer" ? 52 : type == "bomb" ? 40 : 46) + S.wave * 5 + Math.random() * 14) * S.sp, bob: Math.random() * 6, flash: 0, sT: 2.8 });
+                S.toSpawn--
+            }
+            function startWave() {
+                S.wave++; S.boss = S.wave % 5 == 0; S.total = S.toSpawn = S.boss ? 5 : Math.min(14, 3 + S.wave * 2); S.spT = .5;
+                pop(W / 2, H * .3, S.boss ? "Panglima muncul!" : "Gelombang " + S.wave, S.boss ? "#c77dff" : "#ffc857", 44, 1.6);
+                tone(220, .4, "triangle", .08, S.boss ? -90 : 220)
+            }
+            function pop(x, y, t, c, s, l) { S.pops.push({ x: x, y: y, t: t, c: c, s: s || 24, l: l || .9, m: l || .9 }) }
+            function burst(x, y, c, n) { for (var j = 0; j < n; j++) { var a = Math.random() * 6.28, s = 80 + Math.random() * 240; S.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, l: .6 + Math.random() * .3, c: c }) } }
+            function need(e) { return S.furyOn > 0 && e.type != "boss" ? 1 : e.w.length }
+            function hurt(n) { S.hp -= n; S.combo = 0; S.flash = .4; S.hurt = .7; if (!calm) S.shake = .4; burst(cx, gy - 40, "#e8553d", 24); tone(80, .35, "sawtooth", .12, -40); if (S.hp <= 0) { hud(); over() } }
+            function offer() {
+                S.pause = true; var p = PERKS.slice().sort(function () { return Math.random() - .5 }).slice(0, 3), el = $("pkc"); el.innerHTML = ""; S.offers = p;
+                p.forEach(function (o, i) { var b = document.createElement("button"); b.className = "opt"; b.innerHTML = (i + 1) + ". " + o.n + "<small>" + o.d + "</small>"; b.onclick = function () { take(o) }; el.appendChild(b) });
+                $("pk").classList.remove("hide")
+            }
+            function take(o) { if (!S.offers) return; o.f(); S.pause = false; S.offers = null; $("pk").classList.add("hide"); kb.focus(); tone(520, .25, "triangle", .08, 400) }
+            function miss() { if (S.sh > 0) { S.sh--; pop(P.x, gy - 120, "Dimaafkan", "#8fe3ff", 20, .6); return } S.combo = 0; if (!calm) S.shake = .18; tone(110, .14, "square", .05) }
+            function slashTo(e) {
+                var dir = e.x > P.x ? 1 : -1; P.dir = dir; S.slash.push({ x1: P.x, y1: gy - 45, x2: e.x, y2: gy - 30 * (e.type == "boss" ? 2 : 1), l: .22, c: CHARS[cI].sl });
+                P.tx = e.x + dir * 38; P.dash = .15; S.hit = .07; if (!calm) S.shake = Math.max(S.shake, .12)
+            }
+            function kill(e) {
+                var mult = 1 + Math.floor(S.combo / 5), pts = Math.round(e.w.length * 10 * mult * S.sm);
+                S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); S.score += pts;
+                slashTo(e);
+                var col = e.type == "boss" ? "#c77dff" : e.type == "brute" ? "#ff8a75" : "#ffc857";
+                tone(480 + Math.min(S.combo, 15) * 45, .14, "sawtooth", .06, -300);
+                if (e.hp > 1) {
+                    e.hp--; e.w = pickWord("brute"); e.i = 0; e.flash = .15; e.x += e.side * 90; S.target = null;
+                    burst(e.x, gy - 40, col, 14); pop(e.x, gy - 110, "+" + pts, col, 22); return
+                }
+                S.en.splice(S.en.indexOf(e), 1); S.target = null; S.done++;
+                if (e.type == "bomb") { S.en.slice().forEach(function (o) { if (o.type != "boss" && Math.abs(o.x - e.x) < 230) { S.en.splice(S.en.indexOf(o), 1); S.score += o.w.length * 5; burst(o.x, gy - 40, "#ff6a55", 18) } }); S.flash = .35; pop(e.x, gy - 170, "Ledakan!", "#ff6a55", 38, .8); tone(90, .4, "sawtooth", .12, -40) }
+                burst(e.x, gy - 40, col, e.type == "boss" ? 60 : 26); pop(e.x, gy - 100, "+" + pts, col, e.type == "boss" ? 34 : 24);
+                pop(e.x, gy - 140, HIT[Math.random() * HIT.length | 0], "#f6ead2", e.type == "boss" ? 40 : 28, .6);
+                if (S.combo % 5 == 0) pop(W / 2, H * .22, "Kombo " + S.combo + "!", "#ffc857", 38, 1);
+                if (S.furyOn <= 0) S.fury = Math.min(100, S.fury + (9 + e.w.length) * S.fg);
+                if (e.type == "boss") { S.hp = Math.min(S.maxhp, S.hp + 1); S.fury = 100; S.flash = .3; tone(200, .5, "triangle", .1, 500) }
+            }
+            function key(ch) {
+                if (!S.run || S.pause || !/[a-z ]/.test(ch)) return;
+                var e = S.target;
+                if (!e) {
+                    if (ch == " ") return;
+                    var c = S.en.filter(function (o) { return o.w[0] == ch }).sort(function (a, b) { return Math.abs(a.x - cx) - Math.abs(b.x - cx) });
+                    if (!c.length) return miss();
+                    e = S.target = c[0]; e.i = 1; tone(700, .05, "square", .03)
+                }
+                else if (e.w[e.i] == ch) { e.i++; tone(600 + e.i * 30, .04, "square", .025) }
+                else return miss();
+                if (e.i >= need(e)) kill(e)
+            }
+            function furyGo() {
+                if (!S.run || S.pause || S.fury < 100 || S.furyOn > 0) return;
+                S.fm = 5 + S.fl; S.furyOn = S.fm; S.flash = .25; pop(W / 2, H * .3, "AMUKAN!", "#ffc857", 56, 1.1); tone(260, .6, "triangle", .1, 700)
+            }
+            kb.addEventListener("input", function () { var v = kb.value.toLowerCase(); kb.value = ""; for (var j = 0; j < v.length; j++)key(v[j]) });
+            addEventListener("keydown", function (e) {
+                if (e.key == "Enter") { if (S.run) { e.preventDefault(); furyGo() } else if (e.target.tagName != "BUTTON") start() }
+                else if ((e.key == "1" || e.key == "2" || e.key == "3") && S.offers && S.offers[+e.key - 1]) take(S.offers[+e.key - 1]);
+                else if (e.key == "Backspace" && S.target && S.target.i > 1) S.target.i--;
+                else if (e.key == "Escape" && S.target) { S.target.i = 0; S.target = null }
+            });
+            document.addEventListener("pointerdown", function () { if (S.run) kb.focus() });
+            $("fbtn").addEventListener("click", function () { furyGo(); kb.focus() });
+            function start() { reset(); $("ov").classList.add("hide"); kb.focus(); last = performance.now(); tone(330, .2, "triangle", .07, 330) }
+            $("go").addEventListener("click", start);
+            function over() {
+                S.run = false; var nb = S.score > best;
+                if (nb) { best = S.score; try { localStorage.setItem("pendekar-best", best) } catch (e) { } }
+                $("ttl").textContent = "Pendekar gugur";
+                $("msg").textContent = "Skor " + S.score + ", sampai gelombang " + S.wave + ", kombo terbaik " + S.bestCombo + ". " + (nb ? "Rekor baru!" : "Rekor terbaik: " + best + ".");
+                $("legend").style.display = "none"; $("go").textContent = "Bangkit lagi";
+                $("ov").classList.remove("hide"); $("go").focus()
+            }
+            var hpEl = $("hp"), lastHp = "";
+            function hud() {
+                $("sc").textContent = S.score; $("wv").textContent = Math.max(1, S.wave);
+                $("combo").textContent = S.combo >= 3 ? "Kombo x" + (1 + Math.floor(S.combo / 5)) + " (" + S.combo + ")" : "";
+                var h = ""; for (var j = 0; j < S.maxhp; j++)h += '<i class="' + (j < S.hp ? "" : "off") + '"></i>';
+                if (h !== lastHp) { hpEl.innerHTML = h; lastHp = h }
+                $("fb").style.width = (S.furyOn > 0 ? S.furyOn / S.fm * 100 : S.fury) + "%";
+                $("fbtn").classList.toggle("ready", S.run && S.fury >= 100 && S.furyOn <= 0)
+            }
+            function update(rd) {
+                if (S.pause) { S.time += rd; return }
+                S.time += rd; var dt = rd; if (S.hit > 0) { S.hit -= rd; dt = rd * .08 }
+                var d = dt * (S.furyOn > 0 ? .55 : 1);
+                if (S.furyOn > 0) { S.furyOn -= rd; if (S.furyOn <= 0) { S.furyOn = 0; S.fury = 0 } }
+                S.shake = Math.max(0, S.shake - rd); S.flash = Math.max(0, S.flash - rd); S.hurt = Math.max(0, S.hurt - rd);
+                P.x += (P.tx - P.x) * Math.min(1, (P.dash > 0 ? CHARS[cI].dk : 11) * rd);
+                if (P.dash > 0) { S.ghost.push({ x: P.x, d: P.dir, l: .22 }); P.dash -= rd; if (P.dash <= 0) { P.tx = cx } }
+                if (S.rest > 0) { S.rest -= rd; if (S.rest <= 0) startWave() }
+                else if (S.toSpawn > 0) { S.spT -= d; if (S.spT <= 0) { spawn(); S.spT = Math.max(.7, 2.3 - S.wave * .1) } }
+                else if (!S.en.length) { S.rest = 2.2; S.score += 40 * S.wave; pop(W / 2, H * .3, "Gelombang selesai", "#f6ead2", 34, 1.6); if (cI == 2 && S.hp < S.maxhp) S.hp++; if (S.wave % 3 == 0) offer() }
+                for (var j = S.en.length - 1; j >= 0; j--) {
+                    var e = S.en[j], sc = e.type == "boss" ? 2.4 : e.type == "brute" ? 1.45 : 1;
+                    var stop = e.type == "archer" && Math.abs(e.x - cx) <= Math.min(W * .3, 300);
+                    if (!stop) e.x -= e.side * e.v * d;
+                    else { e.sT -= d; if (e.sT <= 0) { e.sT = 3.2; S.slash.push({ x1: e.x, y1: gy - 50, x2: cx, y2: gy - 45, l: .22, c: "#ff6a55" }); hurt(1); if (!S.run) return } }
+                    e.flash = Math.max(0, e.flash - rd);
+                    if (Math.abs(e.x - cx) < 30 + 18 * sc) {
+                        S.en.splice(j, 1); if (S.target == e) S.target = null;
+                        S.hp -= e.type == "boss" ? 2 : 1; S.combo = 0; S.flash = .4; S.hurt = .7; if (!calm) S.shake = .4;
+                        burst(cx, gy - 40, "#e8553d", 24); tone(80, .35, "sawtooth", .12, -40);
+                        if (S.hp <= 0) { hud(); over(); return }
+                    }
+                }
+                S.parts = S.parts.filter(function (p) { p.x += p.vx * rd; p.y += p.vy * rd; p.vy += 500 * rd; p.l -= rd; return p.l > 0 });
+                S.pops = S.pops.filter(function (p) { p.y -= 26 * rd; p.l -= rd; return p.l > 0 });
+                S.slash = S.slash.filter(function (s) { s.l -= rd; return s.l > 0 });
+                S.ghost = S.ghost.filter(function (g) { g.l -= rd; return g.l > 0 });
+                petals.forEach(function (p) { p.x -= p.v * rd * (S.furyOn > 0 ? .5 : 1); p.y += p.v * rd * 1.5; if (p.x < -.05) p.x = 1.05; if (p.y > 1) p.y = -.05 })
+            }
+            function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h) }
+            function hero(x, dir, a, glow) {
+                ctx.save(); ctx.globalAlpha = a; ctx.translate(x, gy); ctx.scale(dir, 1);
+                if (glow) { ctx.shadowColor = "#ffc857"; ctx.shadowBlur = 26 }
+                var t = S.time * 9;
+                ctx.lineCap = "round"; ctx.strokeStyle = CHARS[cI].scarf; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-4, -70); ctx.quadraticCurveTo(-26, -68 + Math.sin(t) * 6, -46, -58 + Math.sin(t + 1) * 9); ctx.stroke();
+                ctx.strokeStyle = "#1b1530"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-5, -24); ctx.lineTo(-9, 0); ctx.moveTo(5, -24); ctx.lineTo(10, 0); ctx.stroke();
+                ctx.fillStyle = CHARS[cI].cloth; rr(-12, -62, 24, 40, 6); ctx.fill();
+                ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-12, -40, 24, 5);
+                ctx.fillStyle = "#d99a62"; ctx.beginPath(); ctx.arc(0, -74, 9, 0, 6.28); ctx.fill();
+                ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-9, -78, 18, 4); if (cI == 2) { ctx.fillStyle = "#9fb3c8"; ctx.fillRect(-10, -86, 20, 9); ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-2, -95, 4, 10) }
+                ctx.strokeStyle = CHARS[cI].sl; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -42); ctx.lineTo(P.dash > 0 ? 44 : 32, P.dash > 0 ? -60 : -54); ctx.stroke();
+                ctx.restore()
+            }
+            function enemy(e) {
+                if (e.type == "archer" && e.sT < 1.2 && Math.abs(e.x - cx) <= Math.min(W * .3, 300)) { ctx.strokeStyle = "rgba(255,106,85,.6)"; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(e.x, gy - 50); ctx.lineTo(cx, gy - 45); ctx.stroke(); ctx.setLineDash([]) }
+                var sc = e.type == "boss" ? 2.4 : e.type == "brute" ? 1.45 : 1;
+                var col = { boss: "#14081f", brute: "#2b0f2e", archer: "#0f2a2a", ghost: "#8fb5c9", bomb: "#3a0f0f" }[e.type] || "#0e0b18";
+                var eye = { boss: "#c77dff", brute: "#ff6a55", archer: "#6fe3a1", ghost: "#ffffff", bomb: "#ff3b3b" }[e.type] || "#ffc857";
+                var bob = Math.abs(Math.sin(S.time * 7 + e.bob)) * 4 * sc, dir = -e.side;
+                ctx.save(); ctx.translate(e.x, gy - bob); ctx.scale(dir * sc, sc);
+                if (e.type == "boss" || e.type == "bomb") { ctx.shadowColor = eye; ctx.shadowBlur = e.type == "boss" ? 30 : 16 + 10 * Math.sin(S.time * 8) }
+                ctx.fillStyle = e.flash > 0 ? "#fff" : col;
+                ctx.beginPath(); ctx.moveTo(-16, bob / sc); ctx.quadraticCurveTo(-19, -34, 0, -58); ctx.quadraticCurveTo(19, -34, 16, bob / sc); ctx.closePath(); ctx.fill();
+                if (e.type == "boss" || e.type == "brute") { ctx.beginPath(); ctx.moveTo(-10, -50); ctx.lineTo(-17, -72); ctx.lineTo(-2, -55); ctx.moveTo(10, -50); ctx.lineTo(17, -72); ctx.lineTo(2, -55); ctx.fill() }
+                ctx.shadowBlur = 0; ctx.fillStyle = eye; ctx.fillRect(2, -38, 6, 4); ctx.fillRect(11, -38, 4, 4);
+                ctx.strokeStyle = eye; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(14, -18); ctx.lineTo(32, -34); ctx.stroke();
+                ctx.restore();
+                ctx.font = "800 " + (e.type == "boss" ? 22 : 24) + "px 'Bricolage Grotesque',system-ui,sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+                var tw = ctx.measureText(e.w).width, px = e.x - tw / 2, py = gy - 60 * sc - 30, lock = e == S.target; ctx.globalAlpha = e.type == "ghost" && !lock ? .2 + .8 * Math.abs(Math.sin(S.time * 3 + e.bob)) : 1;
+                ctx.fillStyle = lock ? "rgba(14,11,24,.92)" : "rgba(14,11,24,.7)"; rr(px - 12, py - 20, tw + 24, 40, 20); ctx.fill();
+                ctx.strokeStyle = lock ? "#ffc857" : eye; ctx.lineWidth = lock ? 3 : 1.5; ctx.stroke();
+                var dn = e.w.slice(0, e.i), dw = ctx.measureText(dn).width;
+                ctx.fillStyle = "#ffc857"; ctx.fillText(dn, px, py + 1); ctx.fillStyle = "#f6ead2"; ctx.fillText(e.w.slice(e.i), px + dw, py + 1);
+                if (e.hp > 1) { ctx.fillStyle = "#ff6a55"; ctx.fillRect(e.x - 14, py - 30, 12, 4); ctx.fillRect(e.x + 2, py - 30, 12, 4) } ctx.globalAlpha = 1
+            }
+            function draw() {
+                var sx = 0, sy = 0; if (S.shake > 0) { sx = (Math.random() - .5) * 12; sy = (Math.random() - .5) * 12 }
+                ctx.save(); ctx.translate(sx, sy);
+                var g = ctx.createLinearGradient(0, 0, 0, gy); g.addColorStop(0, "#241142"); g.addColorStop(.55, S.furyOn > 0 ? "#ff7a3d" : "#e8553d"); g.addColorStop(1, "#ffb36b");
+                ctx.fillStyle = g; ctx.fillRect(-14, -14, W + 28, H + 28);
+                var sr = Math.min(W, H) * .2, sg = ctx.createRadialGradient(cx, gy - 60, sr * .2, cx, gy - 60, sr); sg.addColorStop(0, "#fff2cf"); sg.addColorStop(1, "#ffd08a");
+                ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, gy - 60, sr, 0, 6.28); ctx.fill();
+                [["#4a2563", .34, .012, 1], ["#2b1642", .2, .02, 2.2]].forEach(function (m) {
+                    ctx.fillStyle = m[0]; ctx.beginPath(); ctx.moveTo(-14, gy);
+                    for (var x = -14; x <= W + 14; x += 12)ctx.lineTo(x, gy - H * m[1] * (.5 + .5 * Math.abs(Math.sin(x * m[2] * .5 + m[3]))));
+                    ctx.lineTo(W + 14, gy); ctx.fill()
+                });
+                ctx.fillStyle = "#f6ead2"; petals.forEach(function (p) { ctx.globalAlpha = .55; ctx.save(); ctx.translate(p.x * W, p.y * H); ctx.rotate(S.time * .8 + p.p); ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * .5, 0, 0, 6.28); ctx.fill(); ctx.restore() }); ctx.globalAlpha = 1;
+                ctx.fillStyle = "#120a1f"; ctx.fillRect(-14, gy, W + 28, H);
+                ctx.fillStyle = "rgba(246,234,210,.12)"; ctx.fillRect(-14, gy, W + 28, 2);
+                S.ghost.forEach(function (q) { hero(q.x, q.d, q.l * 1.6, true) });
+                if (!(S.hurt > 0 && Math.floor(S.hurt * 20) % 2)) hero(P.x, P.dir, 1, S.furyOn > 0);
+                S.en.slice().sort(function (a, b) { return (a.type == "boss") - (b.type == "boss") }).forEach(enemy);
+                if (S.target) { var t = S.target; ctx.strokeStyle = "rgba(255,200,87,.5)"; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(P.x, gy - 50); ctx.lineTo(t.x, gy - 40); ctx.stroke(); ctx.setLineDash([]) }
+                S.slash.forEach(function (s) {
+                    var k = s.l / .22; ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = s.c || "#fff"; ctx.shadowColor = "#ffc857"; ctx.shadowBlur = 22; ctx.lineCap = "round"; ctx.lineWidth = 14 * k; ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+                    ctx.lineWidth = 5 * k; ctx.beginPath(); ctx.moveTo(s.x2 - 30, s.y2 - 50); ctx.lineTo(s.x2 + 30, s.y2 + 40); ctx.stroke(); ctx.restore()
+                });
+                S.parts.forEach(function (p) { ctx.globalAlpha = Math.min(1, p.l * 2); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 5, 5) }); ctx.globalAlpha = 1;
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                S.pops.forEach(function (p) { var k = p.l / p.m; ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.c; ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 8; ctx.font = "800 " + p.s * (1 + (1 - k) * .1) + "px 'Dela Gothic One','Bricolage Grotesque',sans-serif"; ctx.fillText(p.t, p.x, p.y) }); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+                if (S.furyOn > 0) { var v = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .95); v.addColorStop(0, "rgba(255,200,87,0)"); v.addColorStop(1, "rgba(255,200,87,.38)"); ctx.fillStyle = v; ctx.fillRect(-14, -14, W + 28, H + 28) }
+                if (S.flash > 0) { ctx.fillStyle = S.hurt > 0 ? "rgba(232,85,61," + S.flash * .7 + ")" : "rgba(255,255,255," + S.flash * .6 + ")"; ctx.fillRect(-14, -14, W + 28, H + 28) }
+                ctx.restore()
+            }
+            var last = performance.now();
+            function loop(now) { var dt = Math.min(.05, (now - last) / 1000); last = now; if (S.run) { update(dt); hud() } else S.time += dt; draw(); requestAnimationFrame(loop) }
+            function chips(id, arr, cur, fn) { var el = $(id); el.innerHTML = ""; arr.forEach(function (o, i) { var b = document.createElement("button"); b.className = "opt" + (i == cur ? " on" : ""); b.innerHTML = "<b>" + o.n + "</b><small>" + o.d + "</small>"; b.onclick = function () { fn(i); chips(id, arr, i, fn); $("go").focus() }; el.appendChild(b) }) }
+            chips("chr", CHARS, cI, function (i) { cI = i; try { localStorage.setItem("pa-char", i) } catch (e) { } });
+            chips("thm", PACKS, tI, function (i) { tI = i; try { localStorage.setItem("pa-theme", i) } catch (e) { } });
+            hud(); requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+
+</html>
