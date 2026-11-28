@@ -269,6 +269,94 @@
             opacity: .8
         }
 
+        #ov {
+            background: linear-gradient(rgba(14, 11, 24, .3), rgba(14, 11, 24, .88))
+        }
+
+        .card.wide {
+            max-width: 700px
+        }
+
+        .heroes {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin: 0 0 18px
+        }
+
+        .hc {
+            font: inherit;
+            color: var(--cream);
+            background: rgba(246, 234, 210, .06);
+            border: 2px solid rgba(246, 234, 210, .28);
+            border-radius: 16px;
+            padding: 14px;
+            cursor: pointer;
+            text-align: center;
+            display: grid;
+            justify-items: center;
+            gap: 6px
+        }
+
+        .hc.on {
+            border-color: var(--gold);
+            background: rgba(255, 200, 87, .16)
+        }
+
+        .hc canvas {
+            position: static;
+            inset: auto;
+            width: 96px;
+            height: 96px;
+            border-radius: 50%
+        }
+
+        .hc b {
+            font-size: 17px
+        }
+
+        .hc small {
+            font-size: 12px;
+            opacity: .8;
+            line-height: 1.35
+        }
+
+        .tips {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            justify-content: space-between;
+            gap: 4px 14px;
+            flex-wrap: wrap;
+            padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 8px);
+            font-size: 12px;
+            background: linear-gradient(transparent, rgba(14, 11, 24, .85));
+            pointer-events: none
+        }
+
+        .tips .cr {
+            opacity: .65
+        }
+
+        #mute {
+            position: fixed;
+            z-index: 50;
+            right: 12px;
+            top: calc(env(safe-area-inset-top, 0px) + 44px);
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 2px solid rgba(246, 234, 210, .35);
+            background: rgba(14, 11, 24, .6);
+            color: var(--cream);
+            font-size: 17px;
+            cursor: pointer;
+            display: grid;
+            place-items: center
+        }
+
         #kb {
             position: fixed;
             opacity: 0;
@@ -303,6 +391,7 @@
     </div>
     <input id="kb" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
         aria-label="Ketik di sini">
+    <div class="tips"><span id="tp"></span><span class="cr">Dikembangkan oleh Ariel Timotius Sudjana</span></div>
     <div class="overlay" id="ov">
         <div class="card">
             <h1 id="ttl">Pendekar Aksara</h1>
@@ -319,12 +408,26 @@
                 <li><b class="g">Amukan</b>: isi meter dengan tebasan beruntun, lalu tekan Enter. Waktu melambat dan
                     bayangan cukup diketik satu huruf.</li>
             </ul>
-            <h2>Pilih pendekar</h2>
-            <div class="row" id="chr"></div>
-            <h2>Tema kata</h2>
+            <div class="row"><button class="main" id="go">Mulai</button><button class="opt" id="mn"
+                    style="display:none">Ganti pendekar atau tema</button></div>
+            <div class="hint">Dikembangkan oleh Ariel Timotius Sudjana</div>
+        </div>
+    </div>
+    <div class="overlay hide" id="hs">
+        <div class="card wide">
+            <h1 style="font-size:clamp(30px,7vw,52px)">Pilih pendekar</h1>
+            <div class="heroes" id="chr"></div>
+            <div class="row"><button class="opt" data-go="ov">Kembali</button><button class="main"
+                    data-go="ts">Lanjut</button></div>
+        </div>
+    </div>
+    <div class="overlay hide" id="ts">
+        <div class="card">
+            <h1 style="font-size:clamp(30px,7vw,52px)">Pilih tema kata</h1>
+            <p>Tema menentukan kata yang dibawa musuh dan kalimat Panglima.</p>
             <div class="row" id="thm"></div>
-            <button class="main" id="go">Hunus senjata</button>
-            <div class="hint">Salah huruf memutus kombo. Backspace menghapus satu huruf, Esc melepas kunci.</div>
+            <div class="row"><button class="opt" data-go="hs">Kembali</button><button class="main" id="st">Hunus
+                    senjata</button></div>
         </div>
     </div>
     <div class="overlay hide" id="pk">
@@ -334,6 +437,7 @@
             <div class="row" id="pkc"></div>
         </div>
     </div>
+    <button id="mute" aria-label="Suara">🔊</button>
     <script>
         (function () {
             var A = "tebas bilah badik keris kilat api abu taring cakar sumpah naga petir malam fajar jurus silat angin batu darah gelap sukma".split(" ");
@@ -369,11 +473,24 @@
             var best = 0; try { best = +localStorage.getItem("pendekar-best") || 0 } catch (e) { }
             var ac = null;
             function tone(f, d, t, v, sl) { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime; o.type = t || "sine"; o.frequency.setValueAtTime(f, n); if (sl) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + sl), n + d); g.gain.setValueAtTime(v || .05, n); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + d) } catch (e) { } }
+            var mus = { on: true, step: 0, next: 0, timer: null, gain: null, m: 7 }, SC = [0, 1, 3, 7, 8];
+            function fq(i) { return 146.83 * Math.pow(2, (SC[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)) / 12) }
+            function voice(f, t, d, ty, v, dest) { var o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + .05) }
+            function mstep(n, t) {
+                var d = mus.gain, fury = S && S.furyOn > 0;
+                if (n % 8 == 0) voice(fq(-5), t, 2.4, "sine", .5, d);
+                if (n % 16 == 8) voice(fq(-2), t, 1.6, "sine", .3, d);
+                if (n % 4 == 0) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.connect(g); g.connect(d); o.start(t); o.stop(t + .2) }
+                if (n % 2 == 1) voice(6000, t, .03, "square", .012, d);
+                if (Math.random() < (fury ? .85 : .55)) { mus.m = Math.max(3, Math.min(13, mus.m + [-2, -1, -1, 0, 1, 1, 2][Math.random() * 7 | 0])); var f = fq(mus.m); voice(f, t, .55, "triangle", .16, d); voice(f * 2.01, t, .25, "sine", .06, d) }
+            }
+            function mtick() { if (!ac || !mus.gain) return; if (mus.next < ac.currentTime - .2) mus.next = ac.currentTime + .05; var sp = 30 / (S && S.furyOn > 0 ? 128 : 96); while (mus.next < ac.currentTime + .3) { mstep(mus.step++, mus.next); mus.next += sp } }
+            function musicStart() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state == "suspended") ac.resume(); if (mus.timer) return; mus.gain = ac.createGain(); mus.gain.gain.value = mus.on ? .38 : 0; mus.gain.connect(ac.destination); mus.next = ac.currentTime + .1; mus.timer = setInterval(mtick, 60) } catch (e) { } }
             var petals = []; for (var k = 0; k < 22; k++)petals.push({ x: Math.random(), y: Math.random(), v: .02 + Math.random() * .04, s: 3 + Math.random() * 4, p: Math.random() * 6 });
             var S, P;
             function reset() {
                 S = { en: [], parts: [], pops: [], slash: [], ghost: [], score: 0, hp: CHARS[cI].hp, maxhp: CHARS[cI].hp, fg: CHARS[cI].fg, sm: 1, sp: 1, fl: 0, sh: 0, fm: 5, pause: false, offers: null, wave: 0, combo: 0, bestCombo: 0, fury: 0, furyOn: 0, hit: 0, shake: 0, flash: 0, hurt: 0, target: null, time: S ? S.time : 0, run: true, toSpawn: 0, spT: 0, rest: 1, done: 0, boss: false };
-                P = { x: cx, tx: cx, dir: 1, dash: 0 }
+                P = { x: cx, tx: cx, dir: 1, dash: 0, rx: 0, px: cx, v: 0, vl: 0 }
             }
             reset(); S.run = false;
             function pickWord(type) {
@@ -448,22 +565,22 @@
             }
             kb.addEventListener("input", function () { var v = kb.value.toLowerCase(); kb.value = ""; for (var j = 0; j < v.length; j++)key(v[j]) });
             addEventListener("keydown", function (e) {
-                if (e.key == "Enter") { if (S.run) { e.preventDefault(); furyGo() } else if (e.target.tagName != "BUTTON") start() }
+                if (e.key == "Enter") { if (S.run) { e.preventDefault(); furyGo() } else if (e.target.tagName != "BUTTON" && isOver) start() }
                 else if ((e.key == "1" || e.key == "2" || e.key == "3") && S.offers && S.offers[+e.key - 1]) take(S.offers[+e.key - 1]);
                 else if (e.key == "Backspace" && S.target && S.target.i > 1) S.target.i--;
                 else if (e.key == "Escape" && S.target) { S.target.i = 0; S.target = null }
             });
             document.addEventListener("pointerdown", function () { if (S.run) kb.focus() });
             $("fbtn").addEventListener("click", function () { furyGo(); kb.focus() });
-            function start() { reset(); $("ov").classList.add("hide"); kb.focus(); last = performance.now(); tone(330, .2, "triangle", .07, 330) }
-            $("go").addEventListener("click", start);
+            function start() { reset(); show(""); musicStart(); kb.focus(); last = performance.now(); tone(330, .2, "triangle", .07, 330) }
+            $("go").addEventListener("click", function () { musicStart(); if (isOver) start(); else show("hs") });
             function over() {
                 S.run = false; var nb = S.score > best;
                 if (nb) { best = S.score; try { localStorage.setItem("pendekar-best", best) } catch (e) { } }
                 $("ttl").textContent = "Pendekar gugur";
                 $("msg").textContent = "Skor " + S.score + ", sampai gelombang " + S.wave + ", kombo terbaik " + S.bestCombo + ". " + (nb ? "Rekor baru!" : "Rekor terbaik: " + best + ".");
                 $("legend").style.display = "none"; $("go").textContent = "Bangkit lagi";
-                $("ov").classList.remove("hide"); $("go").focus()
+                isOver = true; $("mn").style.display = ""; show("ov"); $("go").focus()
             }
             var hpEl = $("hp"), lastHp = "";
             function hud() {
@@ -481,7 +598,10 @@
                 if (S.furyOn > 0) { S.furyOn -= rd; if (S.furyOn <= 0) { S.furyOn = 0; S.fury = 0 } }
                 S.shake = Math.max(0, S.shake - rd); S.flash = Math.max(0, S.flash - rd); S.hurt = Math.max(0, S.hurt - rd);
                 P.x += (P.tx - P.x) * Math.min(1, (P.dash > 0 ? CHARS[cI].dk : 11) * rd);
-                if (P.dash > 0) { S.ghost.push({ x: P.x, d: P.dir, l: .22 }); P.dash -= rd; if (P.dash <= 0) { P.tx = cx } }
+                if (P.dash > 0) { S.ghost.push({ x: P.x, d: P.dir, l: .22 }); P.dash -= rd; if (P.dash <= 0) { P.tx = cx + P.rx } }
+                var nr = null, nd = 1e9; S.en.forEach(function (e) { var q = Math.abs(e.x - cx); if (q < nd) { nd = q; nr = e } });
+                if (P.dash <= 0) { var want = 0; if (nr && nd < 300) { want = -(nr.x > cx ? 1 : -1) * (1 - nd / 300) * 40; P.dir = nr.x > cx ? 1 : -1 } P.rx += (want - P.rx) * Math.min(1, 5 * rd); P.tx = cx + P.rx }
+                var dx = P.x - P.px, r2 = Math.max(rd, .001); P.v += (Math.abs(dx) / r2 - P.v) * .25; P.vl = dx / r2 * P.dir; P.px = P.x;
                 if (S.rest > 0) { S.rest -= rd; if (S.rest <= 0) startWave() }
                 else if (S.toSpawn > 0) { S.spT -= d; if (S.spT <= 0) { spawn(); S.spT = Math.max(.7, 2.3 - S.wave * .1) } }
                 else if (!S.en.length) { S.rest = 2.2; S.score += 40 * S.wave; pop(W / 2, H * .3, "Gelombang selesai", "#f6ead2", 34, 1.6); if (cI == 2 && S.hp < S.maxhp) S.hp++; if (S.wave % 3 == 0) offer() }
@@ -491,7 +611,7 @@
                     if (!stop) e.x -= e.side * e.v * d;
                     else { e.sT -= d; if (e.sT <= 0) { e.sT = 3.2; S.slash.push({ x1: e.x, y1: gy - 50, x2: cx, y2: gy - 45, l: .22, c: "#ff6a55" }); hurt(1); if (!S.run) return } }
                     e.flash = Math.max(0, e.flash - rd);
-                    if (Math.abs(e.x - cx) < 30 + 18 * sc) {
+                    if (Math.abs(e.x - (cx + P.rx)) < 30 + 18 * sc) {
                         S.en.splice(j, 1); if (S.target == e) S.target = null;
                         S.hp -= e.type == "boss" ? 2 : 1; S.combo = 0; S.flash = .4; S.hurt = .7; if (!calm) S.shake = .4;
                         burst(cx, gy - 40, "#e8553d", 24); tone(80, .35, "sawtooth", .12, -40);
@@ -506,16 +626,16 @@
             }
             function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h) }
             function hero(x, dir, a, glow) {
-                ctx.save(); ctx.globalAlpha = a; ctx.translate(x, gy); ctx.scale(dir, 1);
+                ctx.save(); ctx.globalAlpha = a; var bb = Math.sin(S.time * 3) * 1.6, wk = Math.min(1, P.v / 70), sw = Math.sin(S.time * 15) * 7 * wk; ctx.translate(x, gy + (P.dash > 0 ? 0 : bb * .5)); ctx.scale(dir, 1); ctx.rotate(P.dash > 0 ? 0 : (P.vl < 0 ? -.08 : .04) * wk);
                 if (glow) { ctx.shadowColor = "#ffc857"; ctx.shadowBlur = 26 }
                 var t = S.time * 9;
                 ctx.lineCap = "round"; ctx.strokeStyle = CHARS[cI].scarf; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-4, -70); ctx.quadraticCurveTo(-26, -68 + Math.sin(t) * 6, -46, -58 + Math.sin(t + 1) * 9); ctx.stroke();
-                ctx.strokeStyle = "#1b1530"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-5, -24); ctx.lineTo(-9, 0); ctx.moveTo(5, -24); ctx.lineTo(10, 0); ctx.stroke();
+                ctx.strokeStyle = "#1b1530"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-5, -24); ctx.lineTo(-9 + sw, -Math.max(0, -sw * .4)); ctx.moveTo(5, -24); ctx.lineTo(10 - sw, -Math.max(0, sw * .4)); ctx.stroke();
                 ctx.fillStyle = CHARS[cI].cloth; rr(-12, -62, 24, 40, 6); ctx.fill();
                 ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-12, -40, 24, 5);
                 ctx.fillStyle = "#d99a62"; ctx.beginPath(); ctx.arc(0, -74, 9, 0, 6.28); ctx.fill();
                 ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-9, -78, 18, 4); if (cI == 2) { ctx.fillStyle = "#9fb3c8"; ctx.fillRect(-10, -86, 20, 9); ctx.fillStyle = CHARS[cI].scarf; ctx.fillRect(-2, -95, 4, 10) }
-                ctx.strokeStyle = CHARS[cI].sl; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -42); ctx.lineTo(P.dash > 0 ? 44 : 32, P.dash > 0 ? -60 : -54); ctx.stroke();
+                ctx.strokeStyle = CHARS[cI].sl; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -42); ctx.lineTo(P.dash > 0 ? 44 : 32, (P.dash > 0 ? -60 : -54) + bb); ctx.stroke();
                 ctx.restore()
             }
             function enemy(e) {
@@ -571,9 +691,37 @@
                 ctx.restore()
             }
             var last = performance.now();
-            function loop(now) { var dt = Math.min(.05, (now - last) / 1000); last = now; if (S.run) { update(dt); hud() } else S.time += dt; draw(); requestAnimationFrame(loop) }
+            function loop(now) { var dt = Math.min(.05, (now - last) / 1000); last = now; if (S.run) { update(dt); hud() } else { S.time += dt; P.v = 0 } draw(); requestAnimationFrame(loop) }
             function chips(id, arr, cur, fn) { var el = $(id); el.innerHTML = ""; arr.forEach(function (o, i) { var b = document.createElement("button"); b.className = "opt" + (i == cur ? " on" : ""); b.innerHTML = "<b>" + o.n + "</b><small>" + o.d + "</small>"; b.onclick = function () { fn(i); chips(id, arr, i, fn); $("go").focus() }; el.appendChild(b) }) }
-            chips("chr", CHARS, cI, function (i) { cI = i; try { localStorage.setItem("pa-char", i) } catch (e) { } });
+            var isOver = false;
+            function show(id) { ["ov", "hs", "ts"].forEach(function (k) { $(k).classList.toggle("hide", k != id) }) }
+            document.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.go) }) });
+            $("st").addEventListener("click", start);
+            $("mn").addEventListener("click", function () { show("hs") });
+            $("mute").addEventListener("click", function () { mus.on = !mus.on; if (mus.gain) mus.gain.gain.value = mus.on ? .38 : 0; this.textContent = mus.on ? "🔊" : "🔇" });
+            function avatar(c, i) {
+                var x = c.getContext("2d"), h = CHARS[i], g = x.createRadialGradient(60, 45, 8, 60, 60, 70); g.addColorStop(0, "#ffb36b"); g.addColorStop(1, "#4a2563");
+                x.fillStyle = g; x.fillRect(0, 0, 120, 120);
+                x.fillStyle = h.cloth; x.beginPath(); x.moveTo(6, 120); x.quadraticCurveTo(12, 86, 60, 82); x.quadraticCurveTo(108, 86, 114, 120); x.fill();
+                x.fillStyle = h.scarf; x.fillRect(36, 80, 48, 9);
+                if (i == 1) { x.fillStyle = h.cloth; x.beginPath(); x.arc(60, 50, 31, 0, 6.28); x.fill() }
+                x.fillStyle = "#d99a62"; x.beginPath(); x.arc(60, 53, 23, 0, 6.28); x.fill();
+                if (i == 0) { x.fillStyle = "#1b1530"; x.beginPath(); x.arc(60, 47, 24, 3.3, 6.1); x.fill(); x.fillStyle = h.scarf; x.fillRect(36, 38, 48, 8); x.fillRect(82, 40, 24, 5); x.fillStyle = "#1b1530"; x.fillRect(49, 55, 5, 6); x.fillRect(67, 55, 5, 6) }
+                if (i == 1) { x.fillStyle = h.cloth; x.fillRect(36, 63, 48, 24); x.fillStyle = h.sl; x.fillRect(46, 52, 10, 5); x.fillRect(66, 52, 10, 5); x.fillStyle = h.scarf; x.fillRect(36, 38, 48, 5) }
+                if (i == 2) { x.fillStyle = h.cloth; x.beginPath(); x.arc(60, 50, 26, Math.PI, 6.28); x.lineTo(86, 60); x.lineTo(34, 60); x.fill(); x.fillStyle = "#1b1530"; x.fillRect(40, 56, 40, 5); x.fillStyle = h.scarf; x.fillRect(56, 14, 8, 18); x.fillStyle = "#1b1530"; x.fillRect(49, 64, 5, 5); x.fillRect(67, 64, 5, 5) }
+            }
+            function heroes() {
+                var el = $("chr"); el.innerHTML = ""; CHARS.forEach(function (o, i) {
+                    var b = document.createElement("button"), c = document.createElement("canvas"), n = document.createElement("b"), d = document.createElement("small");
+                    b.className = "hc" + (i == cI ? " on" : ""); c.width = c.height = 120; avatar(c, i); n.textContent = o.n; d.textContent = o.d;
+                    b.appendChild(c); b.appendChild(n); b.appendChild(d);
+                    b.onclick = function () { cI = i; try { localStorage.setItem("pa-char", i) } catch (e) { } heroes() }; el.appendChild(b)
+                })
+            }
+            heroes();
+            var TIPS = ["Esc melepas kata yang sedang dikunci.", "Backspace menghapus satu huruf tanpa memutus kombo.", "Enter mengaktifkan Amukan saat meter penuh.", "Tebas Peledak saat musuh berkerumun.", "Musuh terdekat dengan pendekar dikunci lebih dulu.", "Pemanah menembak tiap 3 detik, habisi lebih dulu.", "Hantu berkedip: hafalkan hurufnya, jangan menunggu.", "Spasi hanya dipakai di kalimat Panglima."], ti = 0;
+            function tip() { $("tp").textContent = "Tips: " + TIPS[ti++ % TIPS.length] }
+            tip(); setInterval(tip, 6500);
             chips("thm", PACKS, tI, function (i) { tI = i; try { localStorage.setItem("pa-theme", i) } catch (e) { } });
             hud(); requestAnimationFrame(loop);
         })();
