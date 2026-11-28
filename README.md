@@ -1,6 +1,6 @@
-# ⚔️ Pendekar Aksara
+# ⚔️ Satria Kata
 
-**Pendekar Aksara** adalah game action typing berbasis web yang menggabungkan pertarungan pendekar dengan tantangan kecepatan dan ketepatan mengetik
+**Satria Kata** adalah game action typing berbasis web yang menggabungkan pertarungan pendekar dengan tantangan kecepatan dan ketepatan mengetik
 
 Hadapi berbagai jenis musuh, ketik kata-kata yang muncul di arena, dan bertahanlah dari setiap gelombang serangan untuk membuktikan kemampuanmu sebagai Pendekar Aksara
 
